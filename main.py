@@ -265,25 +265,54 @@ def draw():
         circle(cx, cy, r, GOLD_D)
         circle(cx - r * 0.3, cy - r * 0.3, r * 0.45, GOLD_L)
 
-    # ---- checkered cloth: flat drag-mat under the trailing tip ----
-    cloth = [(516, 766), (756, 750), (942, 758), (1000, 788),
-             (962, 840), (762, 854), (562, 846), (510, 810)]
-    polygon([(x, y + 10) for x, y in cloth], INK, 70)
+    # ---- checkered cloth: a drag-sled hugging the croissant's belly ----
+    # Top edge tucks up BEHIND the pastry (drawn first, so the belly
+    # overlaps it); the wavy lower edge trails out behind the load,
+    # sweeping down past the far tip. The empty plate below stays clear.
+    cloth_top = [(346, 640), (428, 612), (528, 600), (640, 602),
+                 (750, 616), (850, 644), (928, 694), (980, 756)]
+    cloth_bot = [(324, 734), (405, 740), (485, 718), (585, 712),
+                 (685, 718), (785, 736), (875, 774), (950, 830),
+                 (1006, 852), (1018, 790)]
+    cloth = cloth_top + cloth_bot[::-1]
+    polygon([(x, y + 9) for x, y in cloth], INK, 70)   # contact shadow
     polygon(cloth, TEAL)
-    for i in range(7):  # woven stripes following the mat's perspective
-        x = 556 + i * 62
-        polygon([(x, 760), (x + 30, 759), (x + 38, 850), (x + 4, 851)],
-                WHITE, 92)
-    for fy in (782, 814):
-        polyline([(520, fy + 4), (756, fy - 8), (990, fy + 2)], 12, WHITE, 70)
-    polyline(cloth + [cloth[0]], 4, TEAL_D)
-    # fluttering trailing corner, kicked up by the drag
-    polygon([(942, 758), (1014, 718), (1000, 788)], TEAL)
-    polygon([(964, 754), (1014, 718), (992, 774)], WHITE, 92)
-    polyline([(942, 758), (1014, 718), (1000, 788)], 4, TEAL_D)
-    # fold ridges where the mat bunches under the weight
-    arc(696, 808, 84, 18, math.pi * 1.05, math.pi * 1.95, 5, TEAL_D, 170)
-    arc(862, 804, 76, 16, math.pi * 1.05, math.pi * 1.95, 5, TEAL_D, 170)
+    # woven checks: radial stripes bent along the sled's curve
+    pairs = list(zip(cloth_top, cloth_bot[:8]))
+    for i in range(len(pairs) - 1):
+        if i % 2 == 0:
+            (tx0, ty0), (bx0, by0) = pairs[i]
+            (tx1, ty1), (bx1, by1) = pairs[i + 1]
+            mx0, my0 = (tx0 + bx0) / 2, (ty0 + by0) / 2
+            mx1, my1 = (tx1 + bx1) / 2, (ty1 + by1) / 2
+            polygon([(tx0, ty0), (tx1, ty1),
+                     (mx1 + (bx1 - tx1) * 0.18, my1 + (by1 - ty1) * 0.18),
+                     (mx0 + (bx0 - tx0) * 0.18, my0 + (by0 - ty0) * 0.18)],
+                    WHITE, 80)
+            polygon([(mx0 - (bx0 - tx0) * 0.14, my0 - (by0 - ty0) * 0.14),
+                     (mx1 - (bx1 - tx1) * 0.14, my1 - (by1 - ty1) * 0.14),
+                     (bx1, by1), (bx0, by0)], WHITE, 80)
+    # lengthwise woven stripes following the curve
+    for f in (0.36, 0.68):
+        stripe = [(tx + (bx - tx) * f, ty + (by - ty) * f)
+                  for (tx, ty), (bx, by) in pairs]
+        polyline(stripe, 7, WHITE, 75)
+    # bunched fold ridges where the weight presses the cloth down
+    for fx, fy, fr in [(520, 702, 48), (700, 706, 54), (856, 750, 46)]:
+        arc(fx, fy, fr, 14, math.pi * 1.08, math.pi * 1.92, 4.5, TEAL_D, 180)
+    for fx, fy in [(452, 720), (622, 718), (798, 742), (916, 796)]:
+        capsule(fx, fy - 16, fx + 18, fy + 12, 3.5, TEAL_D, 150)
+    # trailing corner kicked up behind the far tip, fold flap showing
+    polygon([(950, 830), (1018, 790), (1006, 852)], TEAL_L)
+    polygon([(968, 824), (1018, 790), (1002, 838)], WHITE, 95)
+    polyline(cloth_bot, 4, TEAL_D)
+    polyline([(346, 640), (324, 734)], 4, TEAL_D)
+    # empty plate sits in front of the cloth's lower edge, fully visible
+    ellipse(668, 720, 104, 26, INK, 65)
+    ellipse(668, 712, 102, 26, TEAL_D)
+    ellipse(668, 709, 94, 23, WHITE)
+    ellipse(668, 709, 66, 16, (238, 228, 204))
+    ellipse(668, 708, 57, 13, WHITE)
 
     # ================= the gigantic crescent croissant =================
     # True banana spine: 150-degree arc, tips tapering to points and
@@ -298,7 +327,10 @@ def draw():
         return a, x, y
 
     def half_w(t):
-        return 3 + 135 * (math.sin(math.pi * t) ** 1.35)
+        # near (left) tip stays plump and rounded instead of tapering
+        # to a beak-like point where the rope pulls on it
+        return (3 + 135 * (math.sin(math.pi * t) ** 1.35)
+                + 24 * math.exp(-((t / 0.075) ** 2)))
 
     def band(t0, t1, grow=0.0, lobe=False):
         outer, inner = [], []
@@ -365,11 +397,20 @@ def draw():
         w = half_w(t)
         ellipse(x + f * w * math.cos(a), y + f * w * math.sin(a),
                 10, 6, CRUST, 150, a)
-    # curled spiral at each pointed tip
+    # rounded cap over the near tip so it curls like dough, not a beak
+    ellipse(358, 680, 46, 38, CRUST, 255, -0.55)
+    ellipse(358, 680, 39, 31, GOLD_D, 255, -0.55)
+    ellipse(348, 668, 20, 13, GOLD_L, 200, -0.55)
+    # curled spiral at each tip
     a, x, y = spine(0.035)
-    arc(x, y, 20, 20, 0.4, 5.4, 7, CRUST, 200)
+    arc(x, y, 17, 17, 0.4, 5.4, 6, CRUST, 200)
     a, x, y = spine(0.965)
     arc(x, y, 20, 20, -2.2, 2.8, 7, CRUST, 200)
+    # cloth crease lines pressed into the belly's lower edge where the
+    # sled wraps under the load
+    for fx, fy, fr in [(562, 634, -0.08), (820, 672, 0.35)]:
+        arc(fx, fy, 36, 14, math.pi * 0.08, math.pi * 0.92, 4, TEAL_D,
+            200, fr)
 
     # ---- thick rope harness wrapped round the croissant's body ----
     for tt, wd, col in [(0.200, 24, RED), (0.262, 19, RED_D)]:
@@ -445,36 +486,48 @@ def draw():
         for t in (-9, 0, 9):
             capsule(px + 8, py - 12 + t, px + 19, py - 14 + t, 3.5, INK, 200)
 
-    # head, 3/4 turned to the prize, ears folded back with effort
-    ellipse(92, 562, 38, 21, INK, 255, -1.05)
-    ellipse(92, 562, 31, 15, HAM_D, 255, -1.05)
-    ellipse(94, 564, 17, 8, PINK, 255, -1.05)
-    ellipse(274, 550, 36, 20, INK, 255, 0.95)
-    ellipse(274, 550, 29, 14, HAM_D, 255, 0.95)
-    ellipse(272, 552, 16, 8, PINK, 255, 0.95)
+    # head turned 3/4 toward the prize (right): far ear/cheek compressed,
+    # muzzle, nose and teeth shifted to the croissant side, near cheek
+    # pouch bulging big. No forehead stripes, no anger vein.
+    ellipse(98, 558, 30, 17, INK, 255, -1.05)        # far ear, smaller
+    ellipse(98, 558, 24, 12, HAM_D, 255, -1.05)
+    ellipse(100, 560, 13, 7, PINK, 255, -1.05)
+    ellipse(272, 548, 38, 21, INK, 255, 0.95)        # near ear folded back
+    ellipse(272, 548, 31, 15, HAM_D, 255, 0.95)
+    ellipse(270, 550, 17, 8, PINK, 255, 0.95)
     ellipse(184, 612, 102, 90, INK)
     ellipse(184, 612, 94, 82, HAM)
-    ellipse(152, 572, 54, 38, HAM_L, 220, -0.3)
-    circle(112, 656, 38, INK)                        # bulging cheek pouches
-    circle(112, 656, 32, BELLY)
-    circle(258, 652, 36, INK)
-    circle(258, 652, 30, BELLY)
-    ellipse(190, 662, 56, 38, BELLY)                 # muzzle
-    capsule(108, 566, 168, 590, 11, INK)             # slanted brows
-    capsule(266, 562, 208, 588, 11, INK)
-    arc(140, 622, 27, 17, math.pi * 1.08, math.pi * 1.92, 11, INK)
-    arc(238, 620, 27, 17, math.pi * 1.08, math.pi * 1.92, 11, INK)
-    capsule(110, 612, 90, 600, 7, INK)               # squeeze wrinkles
-    capsule(268, 610, 288, 598, 7, INK)
-    ellipse(192, 642, 16, 11, PINK_D)                # nose
-    ellipse(186, 638, 7, 5, (255, 190, 190))
-    rrect(162, 666, 60, 32, 10, INK)                 # gritted teeth
-    rrect(167, 671, 50, 22, 7, WHITE)
-    capsule(192, 671, 192, 693, 4, INK)
-    capsule(167, 682, 217, 682, 3.5, INK)
-    ellipse(118, 630, 22, 12, PINK, 170, -0.3)       # blush
-    ellipse(256, 628, 22, 12, PINK, 170, 0.3)
-    polyline([(184, 536), (172, 554), (192, 566), (180, 584)], 5, PINK_D)
+    ellipse(196, 568, 52, 36, HAM_L, 220, -0.25)
+    # little forehead tuft instead of stripes
+    arc(176, 540, 16, 12, math.pi * 1.15, math.pi * 1.85, 6, HAM_D)
+    arc(204, 538, 14, 11, math.pi * 1.15, math.pi * 1.85, 6, HAM_D)
+    ellipse(134, 660, 31, 27, BELLY)                 # far cheek, flatter
+    arc(134, 660, 31, 27, math.pi * 0.15, math.pi * 0.95, 5, INK)
+    ellipse(262, 654, 40, 36, BELLY)                 # near pouch bulging
+    arc(262, 654, 40, 36, math.pi * -0.05, math.pi * 0.85, 5, INK)
+    ellipse(232, 662, 56, 38, BELLY)                 # muzzle to the right
+    # squinting eyes glancing right at the load, far eye compressed
+    ellipse(170, 620, 21, 14, INK)
+    ellipse(170, 620, 17, 11, WHITE)
+    circle(181, 620, 7, INK)
+    circle(183, 617, 2.5, WHITE)
+    arc(170, 616, 19, 12, math.pi * 1.05, math.pi * 1.95, 8, INK)
+    ellipse(244, 618, 25, 16, INK)
+    ellipse(244, 618, 21, 13, WHITE)
+    circle(258, 618, 8, INK)
+    circle(261, 615, 3, WHITE)
+    arc(244, 613, 23, 14, math.pi * 1.05, math.pi * 1.95, 9, INK)
+    ellipse(240, 640, 16, 11, PINK_D)                # nose, shifted right
+    ellipse(234, 636, 7, 5, (255, 190, 190))
+    rrect(208, 666, 58, 32, 10, INK)                 # gritted teeth
+    rrect(213, 671, 48, 22, 7, WHITE)
+    capsule(237, 671, 237, 693, 4, INK)
+    capsule(213, 682, 261, 682, 3.5, INK)
+    ellipse(128, 640, 15, 9, PINK, 150, -0.3)        # blush, asymmetric
+    ellipse(272, 644, 20, 11, PINK, 165, 0.3)
+    # hamster whiskers fanning toward the croissant
+    for wy, ty in [(648, 638), (658, 658), (668, 680)]:
+        capsule(278, wy, 326, ty, 2.5, INK, 130)
 
     # sweat flying off + effort ticks
     for dx, dy, dr in [(66, 560, 16), (44, 622, 13), (312, 552, 14),
